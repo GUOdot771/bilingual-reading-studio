@@ -162,12 +162,12 @@ function drawPdfMark(svg,m){
    footer.append(cancel,ok);panel.append(grip,editor,resize,footer);el.appendChild(panel);
    const drag=(handle,mode)=>handle.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault();handle.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY,sx0=m.textX??x,sy0=m.textY??y,sw=m.width||230,sh=m.height||112;handle.onpointermove=ev=>{const r=svg.getBoundingClientRect(),dx=(ev.clientX-sx)*svg.viewBox.baseVal.width/r.width,dy=(ev.clientY-sy)*svg.viewBox.baseVal.height/r.height;if(mode==="move"){m.textX=Math.max(0,Math.min(svg.viewBox.baseVal.width-50,sx0+dx));m.textY=Math.max(0,Math.min(svg.viewBox.baseVal.height-30,sy0+dy));el.setAttribute("x",m.textX);el.setAttribute("y",m.textY)}else{m.width=Math.max(80,Math.min(svg.viewBox.baseVal.width-sx0,sw+dx));m.height=Math.max(48,Math.min(svg.viewBox.baseVal.height-sy0,sh+dy));el.setAttribute("width",m.width);el.setAttribute("height",m.height)}};handle.onpointerup=()=>{handle.onpointermove=null;handle.onpointerup=null}});drag(grip,"move");drag(resize,"size");
    editor.addEventListener("input",()=>{m.text=editor.value});editor.addEventListener("keydown",e=>e.stopPropagation());
-   ok.onclick=()=>{if(!editor.value.trim()){alert("文本框为空，输入文字后才能保存。");editor.focus();return}m.text=editor.value.trim();delete m.editing;if(!m._saved){pdfRememberUndo();currentPageMarks().push(m);m._saved=true}else{pdfRememberUndo()}delete m._saved;savePdfMeta();svg.innerHTML="";drawPdfMarks(svg)};
-   cancel.onclick=()=>{delete m.editing;if(!m._saved){svg.innerHTML="";drawPdfMarks(svg)}else{svg.innerHTML="";drawPdfMarks(svg)}};
+   ok.onclick=()=>{if(!editor.value.trim()){alert("文本框为空，输入文字后才能保存。");editor.focus();return}m.text=editor.value.trim();delete m.editing;if(!m._saved){pdfRememberUndo();currentPageMarks().push(m)}delete m._saved;delete m._original;savePdfMeta();svg.innerHTML="";drawPdfMarks(svg)};
+   cancel.onclick=()=>{if(m._saved&&m._original){Object.assign(m,m._original);delete m._original}delete m.editing;delete m._saved;svg.innerHTML="";drawPdfMarks(svg)};
    editor.focus();
   }else{
    const text=document.createElementNS("http://www.w3.org/1999/xhtml","div");text.textContent=m.text||"";text.style.cssText="width:100%;height:100%;box-sizing:border-box;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;";panel.appendChild(text);el.appendChild(panel);
-   text.addEventListener("dblclick",()=>{pdfRememberUndo();m.editing=true;svg.innerHTML="";drawPdfMarks(svg)});
+   text.addEventListener("dblclick",()=>{pdfRememberUndo();m._saved=true;m._original={text:m.text,textX:m.textX,textY:m.textY,width:m.width,height:m.height};m.editing=true;svg.innerHTML="";drawPdfMarks(svg)});
   }
  }
  else if(m.type==="arrow"){
