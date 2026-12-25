@@ -335,31 +335,51 @@ async function exportAnnotatedPdf(){
    page.drawImage(png,{x:0,y:0,width:page.getWidth(),height:page.getHeight()});
   }
   const notePages=Object.entries(pdfCurrent.sideNotes||{}).filter(([n,d])=>d&&((d.left&&(d.left.text||d.left.image))||(d.right&&(d.right.text||d.right.image)))).sort((a,b)=>Number(a[0])-Number(b[0]));
-  for(const [pageNo,data] of notePages){
-   const canvas=document.createElement("canvas");canvas.width=1240;canvas.height=1754;
-   const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
-   ctx.fillStyle="#27352d";ctx.font="bold 42px system-ui,'Noto Sans SC',sans-serif";ctx.fillText("拓展笔记",80,95);
-   ctx.fillStyle="#68766a";ctx.font="24px system-ui,'Noto Sans SC',sans-serif";ctx.fillText("对应原 PDF 第 "+pageNo+" 页",80,140);
-   ctx.strokeStyle="#d4dcd4";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(80,175);ctx.lineTo(1160,175);ctx.stroke();
-   const left=data.left||{},right=data.right||{};
-   const mergedText=[left.text,right.text].filter(Boolean).join("\\n\\n");
-   const x=80,w=1080;let y=235;
-   ctx.fillStyle="#28332d";ctx.font="24px system-ui,'Noto Sans SC',sans-serif";
-   if(mergedText)y=pdfWrapCanvasText(ctx,mergedText,x,y,w,38,34)+28;
-   for(const item of [left,right]){
-    if(item.image){
+  if(notePages.length){
+   const W=1240,H=1754,margin=80,bottom=1660,lineH=38;
+   let canvas=null,ctx=null,y=margin;
+   const newCanvas=()=>{canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);y=margin};
+   const flushPage=async()=>{if(!canvas)return;const page=out.addPage([595.28,841.89]),png=await out.embedPng(await pdfCanvasImageData(canvas));page.drawImage(png,{x:0,y:0,width:595.28,height:841.89});canvas=null;ctx=null};
+   const nextPage=async()=>{await flushPage();newCanvas()};
+   const writeText=async(textValue)=>{
+    ctx.font="24px system-ui,'Noto Sans SC',sans-serif";ctx.fillStyle="#28332d";
+    const paragraphs=String(textValue).split(/\\r?\\n/);
+    for(const paragraph of paragraphs){
+     const words=Array.from(paragraph);let line="";
+     if(!words.length){y+=lineH;continue}
+     for(const ch of words){
+      const test=line+ch;
+      if(line&&ctx.measureText(test).width>W-margin*2){if(y+lineH>bottom)await nextPage();ctx.fillText(line,margin,y);y+=lineH;line=ch}
+      else line=test;
+     }
+     if(line){if(y+lineH>bottom)await nextPage();ctx.fillText(line,margin,y);y+=lineH}
+    }
+   };
+   newCanvas();
+   for(const [pageNo,data] of notePages){
+    if(y>bottom-100)await nextPage();
+    ctx.fillStyle="#68766a";ctx.font="bold 22px system-ui,'Noto Sans SC',sans-serif";
+    ctx.fillText("第 "+pageNo+" 页 · 拓展笔记",margin,y);y+=42;
+    const left=data.left||{},right=data.right||{};
+    const mergedText=[left.text,right.text].filter(Boolean).join("\\n\\n");
+    if(mergedText){await writeText(mergedText);y+=18}
+    for(const item of [left,right]){
+     if(!item.image)continue;
      try{
       const img=new Image();
       await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=item.image});
-      const ratio=Math.min(w/img.width,Math.max(120,1600-y)/img.height,1),iw=img.width*ratio,ih=img.height*ratio;
-      if(y+ih>1660){ctx.fillStyle="#9a5148";ctx.font="18px system-ui,sans-serif";ctx.fillText("图片过长，未能完整放入本页："+(item.imageName||"笔记图片"),x,y);y+=30}
-      else{ctx.drawImage(img,x,y,iw,ih);y+=ih+24}
-     }catch(err){ctx.fillStyle="#9a5148";ctx.font="18px system-ui,sans-serif";ctx.fillText("图片无法嵌入："+(item.imageName||"笔记图片"),x,y);y+=30}
+      const available=Math.max(180,bottom-y),ratio=Math.min((W-margin*2)/img.width,available/img.height,1),iw=img.width*ratio,ih=img.height*ratio;
+      if(y+ih>bottom)await nextPage();
+      ctx.drawImage(img,margin,y,iw,ih);y+=ih+28;
+     }catch(err){
+      if(y+lineH>bottom)await nextPage();
+      ctx.fillStyle="#9a5148";ctx.font="18px system-ui,sans-serif";
+      ctx.fillText("图片无法嵌入："+(item.imageName||"笔记图片"),margin,y);y+=30;
+     }
     }
+    y+=20;
    }
-   ctx.strokeStyle="#e0e5e0";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,1690);ctx.lineTo(x+w,1690);ctx.stroke();
-   const notePage=out.addPage([595.28,841.89]),png=await out.embedPng(await pdfCanvasImageData(canvas));
-   notePage.drawImage(png,{x:0,y:0,width:595.28,height:841.89});
+   await flushPage();
   }
   const bytes=await out.save(),url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=document.createElement("a");
   a.href=url;a.download=(pdfCurrent.title||pdfCurrent.name||"reading-notes").replace(/\.pdf$/i,"")+"_标注版.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
