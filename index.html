@@ -242,16 +242,21 @@ function drawPdfMark(svg,m){
     e.preventDefault();e.stopPropagation();
     const rect=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal;
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,points:m.points.map(q=>q.slice()),sx:vb.width/rect.width,sy:vb.height/rect.height};
-    pdfRememberUndo();svg.setPointerCapture(e.pointerId);
+    pdfRememberUndo();group.setPointerCapture(e.pointerId);
    });
    group.addEventListener("pointermove",e=>{
     if(!drag||drag.id!==e.pointerId)return;
     e.preventDefault();e.stopPropagation();
     const dx=(e.clientX-drag.x)*drag.sx,dy=(e.clientY-drag.y)*drag.sy;
-    m.points=drag.points.map(q=>[q[0]+dx,q[1]+dy]);
-    svg.innerHTML="";drawPdfMarks(svg);
+    group.setAttribute("transform","translate("+dx+" "+dy+")");
    });
-   const finish=e=>{if(!drag||drag.id!==e.pointerId)return;e.stopPropagation();drag=null;savePdfMeta()};
+   const finish=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    e.stopPropagation();
+    const dx=(e.clientX-drag.x)*drag.sx,dy=(e.clientY-drag.y)*drag.sy;
+    m.points=drag.points.map(q=>[q[0]+dx,q[1]+dy]);
+    drag=null;savePdfMeta();svg.innerHTML="";drawPdfMarks(svg);
+   };
    group.addEventListener("pointerup",finish);
    group.addEventListener("pointercancel",finish);
   }
