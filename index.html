@@ -146,22 +146,43 @@ function pdfPageInfoUpdate(){$("pdfPageInfo").textContent="第 "+pdfPage+" / "+p
 function currentPageMarks(){pdfCurrent.marks=pdfCurrent.marks||{};pdfCurrent.marks[pdfPage]=pdfCurrent.marks[pdfPage]||[];return pdfCurrent.marks[pdfPage]}
 function drawPdfMark(svg,m){
  const ns="http://www.w3.org/2000/svg";let el;
-
-
  if(m.type==="note"){
   const x=m.textX??m.points[0][0],y=m.textY??m.points[0][1],w=m.width||230,h=m.height||90,editing=!!m.editing;
-  el=document.createElementNS(ns,"foreignObject");el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",w);el.setAttribute("height",h);
-  const panel=document.createElementNS("http://www.w3.org/1999/xhtml","div");panel.style.cssText="width:100%;height:100%;box-sizing:border-box;background:transparent;overflow:visible;font-family:system-ui,sans-serif;";
+  el=document.createElementNS(ns,"foreignObject");
+  el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",w);el.setAttribute("height",h);
+  const panel=document.createElementNS("http://www.w3.org/1999/xhtml","div");
+  panel.style.cssText="position:relative;width:100%;height:100%;box-sizing:border-box;background:transparent;overflow:visible;font-family:system-ui,sans-serif;";
+  // Prevent interactions inside the HTML editor from reaching the SVG drawing surface.
+  panel.addEventListener("pointerdown",e=>e.stopPropagation());
+  panel.addEventListener("pointerup",e=>e.stopPropagation());
+  panel.addEventListener("click",e=>e.stopPropagation());
   if(editing){
-   const editor=document.createElementNS("http://www.w3.org/1999/xhtml","textarea");editor.setAttribute("aria-label","输入 PDF 文字");editor.setAttribute("placeholder","在此输入文字…");editor.style.cssText="display:block;width:100%;height:100%;box-sizing:border-box;padding:2px;border:0;outline:none;resize:none;background:rgba(255,255,255,.16);caret-color:#111;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;";editor.value=m.text||"";
-   const ok=document.createElementNS("http://www.w3.org/1999/xhtml","button");ok.textContent="OK";ok.style.cssText="position:absolute;right:0;bottom:0;border:0;border-radius:4px;padding:3px 12px;background:"+(m.color||"#8fb8e8")+";color:#222;font:12px system-ui;cursor:pointer;";
-   panel.style.position="relative";panel.append(editor,ok);el.appendChild(panel);
-   editor.addEventListener("input",()=>{m.text=editor.value});editor.addEventListener("keydown",e=>e.stopPropagation());
-   ok.onclick=e=>{e.stopPropagation();const value=editor.value.trim();if(!value){alert("请输入文字后再点击 OK。");editor.focus();return}m.text=value;delete m.editing;delete m._draft;savePdfMeta();svg.innerHTML="";drawPdfMarks(svg)};
-   requestAnimationFrame(()=>{editor.focus();editor.setSelectionRange(editor.value.length,editor.value.length)});
+   const editor=document.createElementNS("http://www.w3.org/1999/xhtml","textarea");
+   editor.setAttribute("aria-label","输入 PDF 文字");
+   editor.setAttribute("placeholder","在此输入文字…");
+   editor.style.cssText="display:block;width:100%;height:100%;box-sizing:border-box;padding:3px 3px 25px;border:1px solid "+(m.color||"#8fb8e8")+";border-radius:3px;outline:none;resize:none;background:rgba(255,255,255,.72);caret-color:#111;color:#222;font:13px/1.5 system-ui,sans-serif;";
+   editor.value=m.text||"";
+   const ok=document.createElementNS("http://www.w3.org/1999/xhtml","button");
+   ok.setAttribute("type","button");ok.textContent="OK";
+   ok.style.cssText="position:absolute;right:3px;bottom:3px;border:0;border-radius:4px;padding:3px 12px;background:"+(m.color||"#8fb8e8")+";color:#222;font:12px system-ui;cursor:pointer;z-index:2;";
+   panel.append(editor,ok);el.appendChild(panel);
+   editor.addEventListener("input",()=>{m.text=editor.value});
+   editor.addEventListener("keydown",e=>e.stopPropagation());
+   ok.addEventListener("click",e=>{
+    e.preventDefault();e.stopPropagation();
+    const value=editor.value.trim();
+    if(!value){alert("请输入文字后再点击 OK。");editor.focus();return}
+    m.text=value;delete m.editing;delete m._draft;
+    savePdfMeta();
+    svg.innerHTML="";
+    drawPdfMarks(svg);
+   });
+   requestAnimationFrame(()=>{if(editor.isConnected){editor.focus();editor.setSelectionRange(editor.value.length,editor.value.length)}});
   }else{
-   const text=document.createElementNS("http://www.w3.org/1999/xhtml","div");text.textContent=m.text||"";text.style.cssText="width:100%;height:100%;box-sizing:border-box;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;cursor:move;user-select:text;";panel.appendChild(text);el.appendChild(panel);
-   text.addEventListener("pointerdown",e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();pdfRememberUndo();const sx=e.clientX,sy=e.clientY,x0=m.textX??x,y0=m.textY??y,r=svg.getBoundingClientRect();const move=ev=>{const dx=(ev.clientX-sx)*svg.viewBox.baseVal.width/r.width,dy=(ev.clientY-sy)*svg.viewBox.baseVal.height/r.height;m.textX=Math.max(0,Math.min(svg.viewBox.baseVal.width-w,x0+dx));m.textY=Math.max(0,Math.min(svg.viewBox.baseVal.height-h,y0+dy));el.setAttribute("x",m.textX);el.setAttribute("y",m.textY)};const up=()=>{text.removeEventListener("pointermove",move);text.removeEventListener("pointerup",up);text.removeEventListener("pointercancel",up);savePdfMeta()};text.addEventListener("pointermove",move);text.addEventListener("pointerup",up);text.addEventListener("pointercancel",up)});
+   const text=document.createElementNS("http://www.w3.org/1999/xhtml","div");
+   text.textContent=m.text||"";
+   text.style.cssText="width:100%;height:100%;box-sizing:border-box;padding:2px;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;pointer-events:none;";
+   panel.appendChild(text);el.appendChild(panel);
   }
  }
  else if(m.type==="arrow"){
@@ -174,7 +195,7 @@ function drawPdfMark(svg,m){
  else if(m.type==="line"){const p=m.points||[[0,0],[0,0]];el=document.createElementNS(ns,"line");el.setAttribute("x1",p[0][0]);el.setAttribute("y1",p[0][1]);el.setAttribute("x2",p[1][0]);el.setAttribute("y2",p[1][1]);el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",3);el.setAttribute("stroke-linecap","round")}
  else if(m.type==="ellipse"){const p=m.points||[[0,0],[0,0]];el=document.createElementNS(ns,"ellipse");el.setAttribute("cx",(p[0][0]+p[1][0])/2);el.setAttribute("cy",(p[0][1]+p[1][1])/2);el.setAttribute("rx",Math.max(2,Math.abs(p[1][0]-p[0][0])/2));el.setAttribute("ry",Math.max(2,Math.abs(p[1][1]-p[0][1])/2));el.setAttribute("fill","none");el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",2.5)}
  else{el=document.createElementNS(ns,"polyline");el.setAttribute("points",m.points.map(p=>p.join(",")).join(" "));el.setAttribute("fill","none");el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",m.type==="highlight"?15:m.type==="underline"?3:2.5);el.setAttribute("stroke-linecap","round");el.setAttribute("stroke-linejoin","round");if(m.type==="highlight")el.setAttribute("opacity",".35");if(m.type==="circle")el.setAttribute("stroke-dasharray","4 2")}
- svg.appendChild(el);if(m.type==="note"&&m.editing){const input=el.querySelector("textarea");if(input){requestAnimationFrame(()=>{input.focus();input.setSelectionRange(input.value.length,input.value.length)})}}
+ svg.appendChild(el);
 }
 function drawPdfMarks(svg){currentPageMarks().forEach(m=>drawPdfMark(svg,m))}
 function pdfCoords(e){const r=e.currentTarget.getBoundingClientRect();return [(e.clientX-r.left)*pdfScaleFixX(),(e.clientY-r.top)*pdfScaleFixY()]}
