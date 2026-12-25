@@ -100,9 +100,28 @@ function renderPdfEntry(){
  let old=document.getElementById("pdfShelfList");if(old)old.remove();
  const host=document.createElement("section");host.id="pdfShelfList";host.className="pdf-entry";
  const docs=pdfMeta.map(x=>{const marks=Object.values(x.marks||{}).flat();const notes=marks.filter(m=>m.type==="note").length;return '<button type="button" class="pdf-shelf-card" data-pdf-open="'+esc(x.key)+'"><span class="pdf-shelf-card-top">▤ '+esc(x.name)+'</span><span class="pdf-shelf-card-info"><b>PDF 精读</b>'+x.pages+' 页 · '+marks.length+' 处标注 · '+notes+' 条笔记</span></button>'}).join("");
- host.innerHTML='<div class="pdf-shelf-heading"><div><strong>PDF 精读书架</strong><p>每份导入的 PDF 都会独立保存为一个网格入口。</p></div></div><div class="pdf-shelf-grid">'+docs+'<label class="pdf-shelf-card import-card"><input id="pdfUpload" type="file" accept="application/pdf,.pdf" hidden><span class="import-plus">＋</span><b>导入 PDF</b><small>添加一份新的精读资料</small></label></div>';
+ host.innerHTML='<div class="pdf-shelf-heading"><div><strong>PDF 精读书架</strong><p>每份导入的 PDF 都会独立保存为一个网格入口。</p></div></div><div class="pdf-shelf-grid">'+docs+'<label class="pdf-shelf-card import-card"><input id="pdfUpload" type="file" accept="application/pdf,.pdf" multiple hidden><span class="import-plus">＋</span><b>导入 PDF</b><small>可一次选择多份 PDF，每份生成独立卡片</small></label></div>';
  $("libraryView").insertBefore(host,$("libraryGrid"));
- host.querySelector("#pdfUpload").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf"))return alert("请选择 PDF 文件");try{const key="pdf"+Date.now(),blob=f.slice(0,f.size,"application/pdf");await savePdfBlob(key,blob);const bytes=await blob.arrayBuffer(),doc=await pdfjsLib.getDocument({data:bytes}).promise;pdfMeta.unshift({key,name:f.name,pages:doc.numPages,marks:{}});savePdfMeta();pdfDoc=doc;pdfCurrent=pdfMeta[0];pdfPage=1;openPdfView()}catch(err){alert("PDF 无法打开。若文件是扫描件或受密码保护，请检查文件后重试。");console.error(err)}};
+ host.querySelector("#pdfUpload").onchange=async e=>{
+ const files=Array.from(e.target.files||[]);if(!files.length)return;
+ const added=[],failed=[];
+ for(const f of files){
+  if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){failed.push(f.name+"（不是 PDF）");continue}
+  try{
+   const blob=f.slice(0,f.size,"application/pdf"),bytes=await blob.arrayBuffer();
+   const doc=await pdfjsLib.getDocument({data:bytes}).promise;
+   const key="pdf"+Date.now()+"_"+Math.random().toString(36).slice(2,9);
+   await savePdfBlob(key,blob);
+   pdfMeta.unshift({key,name:f.name,pages:doc.numPages,marks:{}});
+   added.push(f.name);
+  }catch(err){failed.push(f.name+"（无法读取）");console.error(err)}
+ }
+ if(added.length)savePdfMeta();
+ renderPdfEntry();
+ e.target.value="";
+ if(failed.length)alert("成功导入 "+added.length+" 份。以下文件未能导入：\n"+failed.join("\n"));
+ else if(added.length)alert("已成功导入 "+added.length+" 份 PDF，每份都已生成独立书架卡片。");
+}
  host.querySelectorAll("[data-pdf-open]").forEach(b=>b.onclick=()=>loadPdf(b.dataset.pdfOpen));
 }
 async function loadPdf(key){try{const meta=pdfMeta.find(x=>x.key===key),blob=await getPdfBlob(key);if(!meta||!blob)return alert("找不到这份 PDF 文件。");pdfDoc=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;pdfCurrent=meta;pdfPage=1;openPdfView()}catch(e){alert("读取 PDF 失败，请重新导入。")}}
