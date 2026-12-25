@@ -8,7 +8,7 @@
 <main class="main"><div class="head"><div><div class="muted" id="langtag">ENGLISH · READING DESK</div><h2 id="title">欢迎来到精读书房</h2><div class="muted" id="meta"></div></div><div class="actions"><button class="btn primary" id="pdf">导出本文 PDF</button><button class="btn" id="edit">编辑</button><button class="btn" id="del">删除</button></div></div>
 <div class="columns"><section class="panel"><h3>02 / ORIGINAL TEXT · 选中原文可标注</h3><div class="body"><div class="article" id="article"></div><p class="muted">提示：选中左侧词语或句子，然后在右侧保存高亮或笔记。</p></div></section>
 <section class="panel"><h3>03 / ANNOTATION DESK · 精读分析</h3><div class="body"><label>原文片段</label><textarea id="quote" placeholder="选中左侧原文后会自动填入，也可手动输入"></textarea><label>标注颜色（高亮底色）</label><select id="kind"><option value="vocab">词汇 · 黄色</option><option value="expression">优美表达 · 绿色</option><option value="grammar">语法 · 蓝色</option><option value="idea">观点 · 粉色</option></select><label>划线 / 圈画方式</label><select id="markStyle"><option value="highlight">底色高亮</option><option value="underline">下划线</option><option value="circle">圆圈标记</option></select><div class="row" style="margin-top:8px"><button class="btn primary" id="highlight">保存标注</button></div><label>笔记类型</label><select id="type"><option>词汇</option><option>语法</option><option>句子</option><option>翻译</option><option>个人思考</option></select><label>分析 / 翻译 / 个人笔记</label><textarea id="body" placeholder="写下你的理解……"></textarea><button class="btn primary" id="save" style="margin-top:8px">保存笔记</button><div id="notes" class="hide"></div></div></section></div></main></div></div>
-<div class="editor-overlay" id="editorOverlay" role="dialog" aria-modal="true" aria-labelledby="editorHeading"><div class="editor-box"><h2 id="editorHeading">编辑文章</h2><p class="editor-help">可以直接修改标题、主题、关键词和全文。正文支持分段，段落之间空一行即可。</p><div class="editor-fields"><div><label for="editorTitle">文章标题</label><input id="editorTitle" placeholder="输入文章标题"></div><div><label for="editorCategory">主题 / 难度</label><input id="editorCategory" placeholder="例如：Culture · B2"></div></div><label for="editorKeywords">封面关键词</label><input id="editorKeywords" placeholder="用 · 分隔关键词"><label for="editorContent">文章全文</label><textarea id="editorContent" placeholder="在这里自由编辑文章内容……"></textarea><div class="editor-actions"><button class="btn" id="editorCancel" type="button">取消</button><button class="btn primary" id="editorSave" type="button">保存文章</button></div></div></div>
+<div class="editor-overlay" id="editorOverlay" role="dialog" aria-modal="true" aria-labelledby="editorHeading"><div class="editor-box"><h2 id="editorHeading">编辑文章</h2><p class="editor-help">可以直接修改标题、主题、关键词和全文。正文支持分段，段落之间空一行即可。</p><div class="editor-fields"><div><label for="editorTitle">文章标题</label><input id="editorTitle" placeholder="输入文章标题"></div><div><label for="editorCategory">主题 / 难度</label><input id="editorCategory" placeholder="例如：Culture · B2"></div></div><label for="editorKeywords">封面关键词</label><input id="editorKeywords" placeholder="用 · 分隔关键词"><div class="row" style="margin-top:9px"><button class="btn" id="autoMetadata" type="button">✦ 根据正文自动生成关键词和难度</button><span class="muted">生成后仍可手动修改</span></div><label for="editorContent">文章全文</label><textarea id="editorContent" placeholder="在这里自由编辑文章内容……"></textarea><div class="editor-actions"><button class="btn" id="editorCancel" type="button">取消</button><button class="btn primary" id="editorSave" type="button">保存文章</button></div></div></div>
 <script>
 const samples=[
 {id:"e1",lang:"en",title:"The Art of Slowing Down",category:"Personal Growth · B2",keywords:"mindfulness · attention · balance",content:"In a world that celebrates speed, slowing down can feel like an act of rebellion. We rush from one task to another, measuring our days by how much we accomplish. Yet a meaningful life is not necessarily a busy one.\\n\\nWhen we pause, we begin to notice details that would otherwise escape us: the warmth of sunlight on a quiet street, the thoughtful words of a friend, or the simple pleasure of doing one thing well.\\n\\nPerhaps the art of living well lies not in moving faster, but in paying closer attention."},
@@ -38,6 +38,34 @@ $("en").onclick=()=>{lang="en";id=db.articles.find(a=>a.lang===lang)?.id||"";ren
 $("article").addEventListener("mouseup",()=>{let s=getSelection()?.toString().trim();if(s){selected=s;$("quote").value=s}});
 $("highlight").onclick=()=>{let a=cur(),q=$("quote").value.trim(),start=a?.content.indexOf(q);if(!a||!q||start<0)return alert("请先选择或输入一段完全匹配的原文");db.marks.push({id:Date.now()+"",articleId:id,start,end:start+q.length,kind:$("kind").value,style:$("markStyle").value});saveDB();render()};
 $("save").onclick=()=>{let q=$("quote").value.trim(),body=$("body").value.trim();if(!cur()||!body)return alert("请填写笔记内容");db.notes.push({id:Date.now()+"",articleId:id,quote:q,type:$("type").value,body});$("body").value="";saveDB();render()};
+function generateMetadata(){
+const raw=$("editorContent").value.trim();if(!raw)return alert("请先输入文章正文，再生成关键词和难度。");
+const isFr=lang==="fr",stop=new Set((isFr?"le la les un une des du de et en dans que qui pour pas est sont être avoir avec sur au aux ce cette ces son sa ses leur leurs nous vous ils elles on mais ou comme plus très aussi par se":"the a an and or but if then than of to in on at for from with by as is are was were be been being this that these those it its we you they he she his her our your their not can could would should will may might have has had do does did into about over under after before between while when where which who what so such":"").split(/\s+/));
+const words=(raw.toLowerCase().match(/[\\p{L}][\\p{L}'’-]{2,}/gu)||[]).filter(w=>!stop.has(w));
+if(!words.length)return alert("正文内容太短，暂时无法提取关键词。");
+const freq={};words.forEach(w=>freq[w]=(freq[w]||0)+1);
+const top=Object.entries(freq).filter(([w,n])=>n>=2||words.length<80).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+const sentences=raw.split(/[.!?。！？]+/).map(x=>x.trim()).filter(Boolean),avg=words.length/Math.max(1,sentences.length),avgLen=words.reduce((n,w)=>n+w.length,0)/words.length,diversity=Object.keys(freq).length/words.length;
+let level=avg<9&&avgLen<5.1?"A2":avg<15&&avgLen<5.8?"B1":avg<23&&diversity<.62?"B2":"C1";
+const topicSets=isFr?[
+["Culture","culture art histoire musique cinéma littérature"],
+["Société","société communauté ville travail éducation famille"],
+["Environnement","environnement nature climat énergie pollution"],
+["Vie quotidienne","quotidien habitudes santé alimentation voyage"],
+["Développement personnel","apprendre confiance émotions objectifs vie"],
+["Technologie","technologie numérique internet science intelligence"]
+]:[
+["Culture","culture art history music film literature book"],
+["Society","society community city work education family"],
+["Environment","environment nature climate energy pollution"],
+["Daily Life","daily habit health food travel"],
+["Personal Growth","learn confidence emotion goal life growth"],
+["Technology","technology digital internet science artificial"]
+];
+const lower=raw.toLowerCase();let topic=isFr?"Réflexion":"General";let best=0;topicSets.forEach(([name,terms])=>{let score=terms.split(" ").reduce((n,w)=>n+(lower.includes(w)?1:0),0);if(score>best){best=score;topic=name}});
+$("editorKeywords").value=top.join(" · ");$("editorCategory").value=topic+" · "+level;
+}
+$("autoMetadata").onclick=generateMetadata;
 let editingId=null;
 function edit(isEdit){const a=isEdit?cur():null;editingId=a?.id||null;$("editorHeading").textContent=isEdit?"编辑文章":"新增文章";$("editorTitle").value=a?.title||"";$("editorCategory").value=a?.category||"General · B2";$("editorKeywords").value=a?.keywords||"reading · ideas · language";$("editorContent").value=a?.content||"";$("editorOverlay").classList.add("show");$("editorTitle").focus()}
 function closeEditor(){$("editorOverlay").classList.remove("show");editingId=null}
