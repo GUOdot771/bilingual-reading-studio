@@ -230,9 +230,18 @@ function drawPdfMark(svg,m){
  else if(m.type==="ellipse"){const p=m.points||[[0,0],[0,0]];el=document.createElementNS(ns,"ellipse");el.setAttribute("cx",(p[0][0]+p[1][0])/2);el.setAttribute("cy",(p[0][1]+p[1][1])/2);el.setAttribute("rx",Math.max(2,Math.abs(p[1][0]-p[0][0])/2));el.setAttribute("ry",Math.max(2,Math.abs(p[1][1]-p[0][1])/2));el.setAttribute("fill","none");el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",2.5)}
  else{el=document.createElementNS(ns,"polyline");el.setAttribute("points",m.points.map(p=>p.join(",")).join(" "));el.setAttribute("fill","none");el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",m.type==="highlight"?15:m.type==="underline"?3:2.5);el.setAttribute("stroke-linecap","round");el.setAttribute("stroke-linejoin","round");if(m.type==="highlight")el.setAttribute("opacity",".35");if(m.type==="circle")el.setAttribute("stroke-dasharray","4 2")}
  if(["rect","ellipse","line","arrow"].includes(m.type)){
-  const canDrag=pdfTool===({rect:"highlight",ellipse:"ellipse",line:"underline",arrow:"arrow"}[m.type]);
+  const canDrag=pdfTool===({rect:"highlight",ellipse:"circle",line:"underline",arrow:"arrow"}[m.type]);
   const group=m.type==="arrow"?el:document.createElementNS(ns,"g");
-  if(m.type!=="arrow")group.appendChild(el);
+  if(m.type!=="arrow"){
+   if(m.type==="ellipse"){
+    const hit=document.createElementNS(ns,"ellipse");
+    hit.setAttribute("cx",el.getAttribute("cx"));hit.setAttribute("cy",el.getAttribute("cy"));
+    hit.setAttribute("rx",el.getAttribute("rx"));hit.setAttribute("ry",el.getAttribute("ry"));
+    hit.setAttribute("fill","none");hit.setAttribute("stroke","transparent");hit.setAttribute("stroke-width","18");
+    hit.setAttribute("pointer-events","stroke");group.appendChild(hit);
+   }
+   group.appendChild(el);
+  }
   group.setAttribute("pointer-events",canDrag?"visiblePainted":"none");
   if(canDrag){
    group.style.cursor="move";
