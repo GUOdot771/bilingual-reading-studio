@@ -341,18 +341,23 @@ async function exportAnnotatedPdf(){
    ctx.fillStyle="#27352d";ctx.font="bold 42px system-ui,'Noto Sans SC',sans-serif";ctx.fillText("拓展笔记",80,95);
    ctx.fillStyle="#68766a";ctx.font="24px system-ui,'Noto Sans SC',sans-serif";ctx.fillText("对应原 PDF 第 "+pageNo+" 页",80,140);
    ctx.strokeStyle="#d4dcd4";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(80,175);ctx.lineTo(1160,175);ctx.stroke();
-   for(let col=0;col<2;col++){
-    const side=col===0?"left":"right",x=80+col*550,w=500,item=data[side]||{};
-    ctx.fillStyle="#496b53";ctx.font="bold 30px system-ui,'Noto Sans SC',sans-serif";ctx.fillText(col===0?"左侧笔记":"右侧笔记",x,235);
-    ctx.fillStyle="#28332d";ctx.font="24px system-ui,'Noto Sans SC',sans-serif";
-    let y=285;
-    if(item.text){y=pdfWrapCanvasText(ctx,item.text,x,y,w,38,24)+20}
+   const left=data.left||{},right=data.right||{};
+   const mergedText=[left.text,right.text].filter(Boolean).join("\\n\\n");
+   const x=80,w=1080;let y=235;
+   ctx.fillStyle="#28332d";ctx.font="24px system-ui,'Noto Sans SC',sans-serif";
+   if(mergedText)y=pdfWrapCanvasText(ctx,mergedText,x,y,w,38,34)+28;
+   for(const item of [left,right]){
     if(item.image){
-     try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=item.image});const ratio=Math.min(w/img.width,560/img.height,1),iw=img.width*ratio,ih=img.height*ratio;ctx.drawImage(img,x,y,iw,ih);y+=ih+18}
-     catch(err){ctx.fillStyle="#9a5148";ctx.font="18px system-ui,sans-serif";ctx.fillText("图片无法嵌入："+(item.imageName||"笔记图片"),x,y);y+=30}
+     try{
+      const img=new Image();
+      await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=item.image});
+      const ratio=Math.min(w/img.width,Math.max(120,1600-y)/img.height,1),iw=img.width*ratio,ih=img.height*ratio;
+      if(y+ih>1660){ctx.fillStyle="#9a5148";ctx.font="18px system-ui,sans-serif";ctx.fillText("图片过长，未能完整放入本页："+(item.imageName||"笔记图片"),x,y);y+=30}
+      else{ctx.drawImage(img,x,y,iw,ih);y+=ih+24}
+     }catch(err){ctx.fillStyle="#9a5148";ctx.font="18px system-ui,sans-serif";ctx.fillText("图片无法嵌入："+(item.imageName||"笔记图片"),x,y);y+=30}
     }
-    ctx.strokeStyle="#e0e5e0";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,1650);ctx.lineTo(x+w,1650);ctx.stroke();
    }
+   ctx.strokeStyle="#e0e5e0";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,1690);ctx.lineTo(x+w,1690);ctx.stroke();
    const notePage=out.addPage([595.28,841.89]),png=await out.embedPng(await pdfCanvasImageData(canvas));
    notePage.drawImage(png,{x:0,y:0,width:595.28,height:841.89});
   }
