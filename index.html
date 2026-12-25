@@ -146,27 +146,29 @@ function pdfPageInfoUpdate(){$("pdfPageInfo").textContent="第 "+pdfPage+" / "+p
 function currentPageMarks(){pdfCurrent.marks=pdfCurrent.marks||{};pdfCurrent.marks[pdfPage]=pdfCurrent.marks[pdfPage]||[];return pdfCurrent.marks[pdfPage]}
 function drawPdfMark(svg,m){
  const ns="http://www.w3.org/2000/svg";let el;
+
  if(m.type==="note"){
-  const anchor=m.points[0],x=m.textX??anchor[0]+14,y=m.textY??anchor[1]+14,w=m.width||230,h=m.height||112;
+  const anchor=m.points[0],x=m.textX??anchor[0]+14,y=m.textY??anchor[1]+14,w=m.width||230,h=m.height||112,editing=!!m.editing;
   el=document.createElementNS(ns,"foreignObject");el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",w);el.setAttribute("height",h);
-  const panel=document.createElementNS("http://www.w3.org/1999/xhtml","div");
-  panel.style.cssText="width:100%;height:100%;box-sizing:border-box;border:1px solid "+(m.color||"#8fb8e8")+";border-radius:5px;background:rgba(255,255,255,.82);display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;position:relative;";
-  const grip=document.createElementNS("http://www.w3.org/1999/xhtml","div");grip.textContent="拖动文本框";
-  grip.style.cssText="height:17px;flex:0 0 17px;padding:0 5px;background:"+(m.color||"#8fb8e8")+";color:#263238;font:10px/17px system-ui,sans-serif;cursor:move;user-select:none;touch-action:none;";
-  const editor=document.createElementNS("http://www.w3.org/1999/xhtml","textarea");editor.setAttribute("spellcheck","false");editor.setAttribute("aria-label","精读文本");
-  editor.style.cssText="display:block;flex:1;width:100%;min-height:0;box-sizing:border-box;padding:5px;border:0;outline:none;resize:none;background:transparent;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow:auto;";editor.value=m.text||"";
-  const resize=document.createElementNS("http://www.w3.org/1999/xhtml","div");resize.title="拖动调整文本框大小";
-  resize.style.cssText="position:absolute;right:0;bottom:0;width:14px;height:14px;background:"+(m.color||"#8fb8e8")+";border-left:1px solid #fff;border-top:1px solid #fff;cursor:nwse-resize;touch-action:none;";
-  panel.append(grip,editor,resize);el.appendChild(panel);
-  const drag=(handle,mode)=>handle.addEventListener("pointerdown",e=>{
-   e.stopPropagation();e.preventDefault();pdfRememberUndo();handle.setPointerCapture(e.pointerId);
-   const startX=e.clientX,startY=e.clientY,startLeft=m.textX??x,startTop=m.textY??y,startW=m.width||230,startH=m.height||112;
-   handle.onpointermove=ev=>{const r=svg.getBoundingClientRect(),dx=(ev.clientX-startX)*svg.viewBox.baseVal.width/r.width,dy=(ev.clientY-startY)*svg.viewBox.baseVal.height/r.height;
-    if(mode==="move"){m.textX=Math.max(0,Math.min(svg.viewBox.baseVal.width-50,startLeft+dx));m.textY=Math.max(0,Math.min(svg.viewBox.baseVal.height-30,startTop+dy));el.setAttribute("x",m.textX);el.setAttribute("y",m.textY)}
-    else{m.width=Math.max(150,Math.min(svg.viewBox.baseVal.width-startLeft,startW+dx));m.height=Math.max(76,Math.min(svg.viewBox.baseVal.height-startTop,startH+dy));el.setAttribute("width",m.width);el.setAttribute("height",m.height)}
-   };handle.onpointerup=()=>{handle.onpointermove=null;handle.onpointerup=null;savePdfMeta()};
-  });drag(grip,"move");drag(resize,"size");
-  editor.addEventListener("input",()=>{m.text=editor.value;savePdfMeta();});editor.addEventListener("keydown",e=>e.stopPropagation());
+  const panel=document.createElementNS("http://www.w3.org/1999/xhtml","div");panel.style.cssText="width:100%;height:100%;box-sizing:border-box;background:transparent;display:flex;flex-direction:column;overflow:visible;font-family:system-ui,sans-serif;position:relative;";
+  if(editing){
+   panel.style.outline="1px dashed "+(m.color||"#8fb8e8");
+   const grip=document.createElementNS("http://www.w3.org/1999/xhtml","div");grip.textContent="拖动";grip.style.cssText="height:18px;flex:0 0 18px;padding:0 6px;background:rgba(255,255,255,.82);color:#333;font:11px/18px system-ui,sans-serif;cursor:move;user-select:none;touch-action:none;border-radius:4px;";
+   const editor=document.createElementNS("http://www.w3.org/1999/xhtml","textarea");editor.setAttribute("spellcheck","false");editor.setAttribute("aria-label","精读文本");editor.style.cssText="display:block;flex:1;width:100%;min-height:0;box-sizing:border-box;padding:3px;border:0;outline:none;resize:none;background:rgba(255,255,255,.45);color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow:auto;";editor.value=m.text||"";
+   const footer=document.createElementNS("http://www.w3.org/1999/xhtml","div");footer.style.cssText="display:flex;justify-content:flex-end;gap:5px;padding-top:3px;";
+   const ok=document.createElementNS("http://www.w3.org/1999/xhtml","button");ok.textContent="OK";ok.style.cssText="border:0;border-radius:4px;padding:3px 12px;background:"+(m.color||"#8fb8e8")+";color:#222;font:12px system-ui;cursor:pointer;";
+   const cancel=document.createElementNS("http://www.w3.org/1999/xhtml","button");cancel.textContent="取消";cancel.style.cssText="border:1px solid #aaa;border-radius:4px;padding:3px 9px;background:#fff;color:#333;font:12px system-ui;cursor:pointer;";
+   const resize=document.createElementNS("http://www.w3.org/1999/xhtml","div");resize.title="拖动调整文本框大小";resize.style.cssText="position:absolute;right:0;bottom:20px;width:12px;height:12px;border-right:2px solid "+(m.color||"#8fb8e8")+";border-bottom:2px solid "+(m.color||"#8fb8e8")+";cursor:nwse-resize;touch-action:none;";
+   footer.append(cancel,ok);panel.append(grip,editor,resize,footer);el.appendChild(panel);
+   const drag=(handle,mode)=>handle.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault();handle.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY,sx0=m.textX??x,sy0=m.textY??y,sw=m.width||230,sh=m.height||112;handle.onpointermove=ev=>{const r=svg.getBoundingClientRect(),dx=(ev.clientX-sx)*svg.viewBox.baseVal.width/r.width,dy=(ev.clientY-sy)*svg.viewBox.baseVal.height/r.height;if(mode==="move"){m.textX=Math.max(0,Math.min(svg.viewBox.baseVal.width-50,sx0+dx));m.textY=Math.max(0,Math.min(svg.viewBox.baseVal.height-30,sy0+dy));el.setAttribute("x",m.textX);el.setAttribute("y",m.textY)}else{m.width=Math.max(80,Math.min(svg.viewBox.baseVal.width-sx0,sw+dx));m.height=Math.max(48,Math.min(svg.viewBox.baseVal.height-sy0,sh+dy));el.setAttribute("width",m.width);el.setAttribute("height",m.height)}};handle.onpointerup=()=>{handle.onpointermove=null;handle.onpointerup=null}});drag(grip,"move");drag(resize,"size");
+   editor.addEventListener("input",()=>{m.text=editor.value});editor.addEventListener("keydown",e=>e.stopPropagation());
+   ok.onclick=()=>{if(!editor.value.trim()){alert("文本框为空，输入文字后才能保存。");editor.focus();return}m.text=editor.value.trim();delete m.editing;if(!m._saved){pdfRememberUndo();currentPageMarks().push(m);m._saved=true}else{pdfRememberUndo()}delete m._saved;savePdfMeta();svg.innerHTML="";drawPdfMarks(svg)};
+   cancel.onclick=()=>{delete m.editing;if(!m._saved){svg.innerHTML="";drawPdfMarks(svg)}else{svg.innerHTML="";drawPdfMarks(svg)}};
+   editor.focus();
+  }else{
+   const text=document.createElementNS("http://www.w3.org/1999/xhtml","div");text.textContent=m.text||"";text.style.cssText="width:100%;height:100%;box-sizing:border-box;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;";panel.appendChild(text);el.appendChild(panel);
+   text.addEventListener("dblclick",()=>{pdfRememberUndo();m.editing=true;svg.innerHTML="";drawPdfMarks(svg)});
+  }
  }
  else if(m.type==="arrow"){
   const p=m.points||[[0,0],[0,0]],x1=p[0][0],y1=p[0][1],x2=p[1][0],y2=p[1][1],angle=Math.atan2(y2-y1,x2-x1),len=11,spread=.55;
@@ -203,7 +205,7 @@ function pdfEraseAt(p,svg){
 }
 function pdfPointerDown(e){
  const p=pdfCoords(e),marks=currentPageMarks(),svg=e.currentTarget;
- if(pdfTool==="note"){pdfRememberUndo();const note={type:"note",points:[p],color:$("pdfInkColor").value,text:"",textX:Math.max(0,Math.min(svg.viewBox.baseVal.width-230,p[0])),textY:Math.max(0,Math.min(svg.viewBox.baseVal.height-112,p[1])),width:230,height:112};marks.push(note);savePdfMeta();svg.innerHTML="";drawPdfMarks(svg);const editors=svg.querySelectorAll("textarea");if(editors.length)editors[editors.length-1].focus();return}
+ if(pdfTool==="note"){const note={type:"note",points:[p],color:$("pdfInkColor").value,text:"",textX:Math.max(0,Math.min(svg.viewBox.baseVal.width-230,p[0])),textY:Math.max(0,Math.min(svg.viewBox.baseVal.height-112,p[1])),width:230,height:112,editing:true,_saved:false};svg.innerHTML="";drawPdfMark(svg,note);return}
  if(pdfTool==="eraser"){pdfDrawing=true;pdfStroke={type:"erase-circle",points:[p,p],undoSaved:false};svg.setPointerCapture(e.pointerId);pdfEraseAt(p,svg);return}
 
  pdfDrawing=true;pdfStroke={type:pdfTool==="highlight"?"rect":pdfTool==="underline"?"line":pdfTool==="arrow"?"arrow":"ellipse",color:$("pdfInkColor").value,points:[p,p]};svg.setPointerCapture(e.pointerId)
