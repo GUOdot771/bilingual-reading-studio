@@ -166,7 +166,7 @@ function pdfScaleFixX(){const svg=document.querySelector(".pdf-ink");return svg?
 function pdfUndoKey(){return pdfCurrent?pdfCurrent.key+":"+pdfPage:""}
 function pdfRememberUndo(){if(!pdfCurrent)return;const key=pdfUndoKey(),stack=pdfUndoHistory[key]||(pdfUndoHistory[key]=[]);stack.push(JSON.stringify(currentPageMarks()));if(stack.length>50)stack.shift()}
 function pdfUndo(){const key=pdfUndoKey(),stack=pdfUndoHistory[key];if(!stack||!stack.length)return;pdfCurrent.marks[pdfPage]=JSON.parse(stack.pop());savePdfMeta();renderPdfPage()}
-function pdfMarkBounds(m){const p=m.points||[];if(!p.length)return null;let xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);if(m.type==="line"||m.type==="rect"||m.type==="ellipse")return {x1:Math.min(...xs),y1:Math.min(...ys),x2:Math.max(...xs),y2:Math.max(...ys)};return {x1:Math.min(...xs)-10,y1:Math.min(...ys)-10,x2:Math.max(...xs)+10,y2:Math.max(...ys)+10}}
+function pdfMarkBounds(m){const p=m.points||[];if(!p.length)return null;let xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);if(m.type==="note")return {x1:xs[0],y1:ys[0],x2:xs[0]+160,y2:ys[0]+100};if(m.type==="line"||m.type==="rect"||m.type==="ellipse")return {x1:Math.min(...xs),y1:Math.min(...ys),x2:Math.max(...xs),y2:Math.max(...ys)};return {x1:Math.min(...xs)-10,y1:Math.min(...ys)-10,x2:Math.max(...xs)+10,y2:Math.max(...ys)+10}}
 function pdfHitMark(p,m){const b=pdfMarkBounds(m);return b&&p[0]>=b.x1-12&&p[0]<=b.x2+12&&p[1]>=b.y1-12&&p[1]<=b.y2+12}
 const PDF_ERASER_RADIUS=18;
 function pdfEraseAt(p,svg){
