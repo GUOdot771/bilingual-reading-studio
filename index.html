@@ -113,5 +113,7 @@ document.querySelectorAll("[data-pdf-tool]").forEach(b=>b.onclick=()=>{pdfTool=b
 $("pdfPrev").onclick=()=>{if(pdfPage>1){pdfPage--;renderPdfPage()}};$("pdfNext").onclick=()=>{if(pdfPage<pdfCurrent.pages){pdfPage++;renderPdfPage()}};$("pdfZoomIn").onclick=()=>{pdfScale=Math.min(2.2,pdfScale+.15);renderPdfPage()};$("pdfZoomOut").onclick=()=>{pdfScale=Math.max(.6,pdfScale-.15);renderPdfPage()};
 $("pdfBack").onclick=showPdfLibrary;$("pdfClearPage").onclick=()=>{if(confirm("清除本页所有标注和笔记？")){pdfCurrent.marks[pdfPage]=[];savePdfMeta();renderPdfPage()}};
 $("pdfExportNotes").onclick=()=>{const text=[pdfCurrent.name,...Object.entries(pdfCurrent.marks||{}).flatMap(([page,items])=>items.filter(x=>x.type==="note").map(x=>"第 "+page+" 页："+x.text))].join("\n\n");const a=document.createElement("a"),url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));a.href=url;a.download=pdfCurrent.name.replace(/\.pdf$/i,"")+"_notes.txt";a.click();URL.revokeObjectURL(url)};
-\nrenderPdfEntry();\nreadingOpen=false;render();
+
+renderPdfEntry();
+readingOpen=false;render();
 </script>
