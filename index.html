@@ -141,7 +141,19 @@ function pdfPageInfoUpdate(){$("pdfPageInfo").textContent="第 "+pdfPage+" / "+p
 function currentPageMarks(){pdfCurrent.marks=pdfCurrent.marks||{};pdfCurrent.marks[pdfPage]=pdfCurrent.marks[pdfPage]||[];return pdfCurrent.marks[pdfPage]}
 function drawPdfMark(svg,m){
  const ns="http://www.w3.org/2000/svg";let el;
- if(m.type==="note"){el=document.createElementNS(ns,"circle");el.setAttribute("cx",m.points[0][0]);el.setAttribute("cy",m.points[0][1]);el.setAttribute("r",12);el.setAttribute("fill","#fff7d6");el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",2);el.style.cursor="pointer";el.onclick=()=>alert(m.text)}
+ if(m.type==="note"){
+  el=document.createElementNS(ns,"foreignObject");
+  const x=m.points[0][0],y=m.points[0][1];
+  el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",160);el.setAttribute("height",100);
+  const box=document.createElementNS("http://www.w3.org/1999/xhtml","div");
+  box.setAttribute("contenteditable","true");box.setAttribute("spellcheck","false");
+  box.style.cssText="width:160px;height:100px;box-sizing:border-box;padding:9px;background:#fff7d6;border:1.5px solid "+(m.color||"#d4ad45")+";border-radius:5px;box-shadow:0 2px 7px #0002;color:#514735;font:13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow:auto;outline:none;cursor:text;pointer-events:auto;";
+  box.textContent=m.text||"";
+  box.addEventListener("pointerdown",e=>e.stopPropagation());
+  box.addEventListener("input",()=>{m.text=box.textContent;savePdfMeta()});
+  box.addEventListener("keydown",e=>e.stopPropagation());
+  el.appendChild(box);
+ }
  else if(m.type==="rect"){const p=m.points||[[0,0],[0,0]],x=Math.min(p[0][0],p[1][0]),y=Math.min(p[0][1],p[1][1]);el=document.createElementNS(ns,"rect");el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",Math.max(2,Math.abs(p[1][0]-p[0][0])));el.setAttribute("height",Math.max(2,Math.abs(p[1][1]-p[0][1])));el.setAttribute("fill",m.color);el.setAttribute("fill-opacity",".3");el.setAttribute("stroke","none")}
  else if(m.type==="line"){const p=m.points||[[0,0],[0,0]];el=document.createElementNS(ns,"line");el.setAttribute("x1",p[0][0]);el.setAttribute("y1",p[0][1]);el.setAttribute("x2",p[1][0]);el.setAttribute("y2",p[1][1]);el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",3);el.setAttribute("stroke-linecap","round")}
  else if(m.type==="ellipse"){const p=m.points||[[0,0],[0,0]];el=document.createElementNS(ns,"ellipse");el.setAttribute("cx",(p[0][0]+p[1][0])/2);el.setAttribute("cy",(p[0][1]+p[1][1])/2);el.setAttribute("rx",Math.max(2,Math.abs(p[1][0]-p[0][0])/2));el.setAttribute("ry",Math.max(2,Math.abs(p[1][1]-p[0][1])/2));el.setAttribute("fill","none");el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",2.5)}
@@ -172,7 +184,7 @@ function pdfEraseAt(p,svg){
 function pdfPointerDown(e){
  const p=pdfCoords(e),marks=currentPageMarks(),svg=e.currentTarget;
  if(pdfTool==="eraser"){pdfDrawing=true;pdfStroke={type:"erase-circle",points:[p,p],undoSaved:false};svg.setPointerCapture(e.pointerId);pdfEraseAt(p,svg);return}
- if(pdfTool==="note"){const text=prompt("写下这处原文的笔记：");if(text&&text.trim()){pdfRememberUndo();marks.push({type:"note",points:[p],color:$("pdfInkColor").value,text:text.trim()});savePdfMeta();svg.innerHTML="";drawPdfMarks(svg);renderPdfNotes()}return}
+ if(pdfTool==="note"){pdfRememberUndo();const note={type:"note",points:[p],color:$("pdfInkColor").value,text:""};marks.push(note);savePdfMeta();svg.innerHTML="";drawPdfMarks(svg);renderPdfNotes();const boxes=svg.querySelectorAll('[contenteditable="true"]');const box=boxes[boxes.length-1];if(box){box.focus();}return}
  pdfDrawing=true;pdfStroke={type:pdfTool==="highlight"?"rect":pdfTool==="underline"?"line":"ellipse",color:$("pdfInkColor").value,points:[p,p]};svg.setPointerCapture(e.pointerId)
 }
 function pdfPointerMove(e){if(!pdfDrawing||!pdfStroke)return;const p=pdfCoords(e),svg=e.currentTarget;if(pdfStroke.type==="erase-circle"){pdfStroke.points[1]=p;pdfEraseAt(p,svg);return}pdfStroke.points[1]=p;svg.innerHTML="";drawPdfMarks(svg);drawPdfMark(svg,pdfStroke)}
