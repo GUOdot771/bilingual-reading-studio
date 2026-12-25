@@ -273,7 +273,7 @@ function drawPdfMark(svg,m){
  }else svg.appendChild(el);
 }
 function drawPdfMarks(svg){currentPageMarks().forEach(m=>drawPdfMark(svg,m))}
-function pdfCoords(e){const r=e.currentTarget.getBoundingClientRect();return [(e.clientX-r.left)*pdfScaleFixX(),(e.clientY-r.top)*pdfScaleFixY()]}
+function pdfCoords(e){const svg=e.currentTarget;if(!svg||!svg.createSVGPoint||!svg.getScreenCTM)return [0,0];const point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const matrix=svg.getScreenCTM();if(!matrix)return [0,0];const p=point.matrixTransform(matrix.inverse());return [p.x,p.y]}
 function pdfScaleFixX(){const svg=document.querySelector(".pdf-ink");return svg?svg.viewBox.baseVal.width/svg.getBoundingClientRect().width:1}function pdfScaleFixY(){const svg=document.querySelector(".pdf-ink");return svg?svg.viewBox.baseVal.height/svg.getBoundingClientRect().height:1}
 function pdfUndoKey(){return pdfCurrent?pdfCurrent.key+":"+pdfPage:""}
 function pdfRememberUndo(){if(!pdfCurrent)return;const key=pdfUndoKey(),stack=pdfUndoHistory[key]||(pdfUndoHistory[key]=[]);stack.push(JSON.stringify(currentPageMarks()));if(stack.length>50)stack.shift()}
