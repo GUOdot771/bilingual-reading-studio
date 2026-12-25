@@ -193,7 +193,7 @@ function pdfEraseAt(p,svg){
  const marks=currentPageMarks(),radius=PDF_ERASER_RADIUS;
  const hit=m=>{const b=pdfMarkBounds(m);if(!b)return false;const x=Math.max(b.x1,Math.min(p[0],b.x2)),y=Math.max(b.y1,Math.min(p[1],b.y2));return Math.hypot(p[0]-x,p[1]-y)<=radius};
  const removed=marks.filter(hit);
- if(removed.length){if(!pdfStroke.undoSaved){pdfRememberUndo();pdfStroke.undoSaved=true}for(let i=marks.length-1;i>=0;i--)if(hit(marks[i]))marks.splice(i,1);savePdfMeta();renderPdfNotes()}
+ if(removed.length){if(!pdfStroke.undoSaved){pdfRememberUndo();pdfStroke.undoSaved=true}for(let i=marks.length-1;i>=0;i--)if(hit(marks[i]))marks.splice(i,1);savePdfMeta();}
  svg.innerHTML="";drawPdfMarks(svg);
  const ns="http://www.w3.org/2000/svg",circle=document.createElementNS(ns,"circle");
  circle.setAttribute("cx",p[0]);circle.setAttribute("cy",p[1]);circle.setAttribute("r",radius);
@@ -203,7 +203,7 @@ function pdfEraseAt(p,svg){
 }
 function pdfPointerDown(e){
  const p=pdfCoords(e),marks=currentPageMarks(),svg=e.currentTarget;
- if(pdfTool==="note"){pdfRememberUndo();const note={type:"note",points:[p],color:$("#pdfInkColor").value,text:"",textX:Math.max(0,Math.min(svg.viewBox.baseVal.width-230,p[0])),textY:Math.max(0,Math.min(svg.viewBox.baseVal.height-112,p[1])),width:230,height:112};marks.push(note);savePdfMeta();svg.innerHTML="";drawPdfMarks(svg);const editors=svg.querySelectorAll("textarea");if(editors.length)editors[editors.length-1].focus();return}
+ if(pdfTool==="note"){pdfRememberUndo();const note={type:"note",points:[p],color:$("pdfInkColor").value,text:"",textX:Math.max(0,Math.min(svg.viewBox.baseVal.width-230,p[0])),textY:Math.max(0,Math.min(svg.viewBox.baseVal.height-112,p[1])),width:230,height:112};marks.push(note);savePdfMeta();svg.innerHTML="";drawPdfMarks(svg);const editors=svg.querySelectorAll("textarea");if(editors.length)editors[editors.length-1].focus();return}
  if(pdfTool==="eraser"){pdfDrawing=true;pdfStroke={type:"erase-circle",points:[p,p],undoSaved:false};svg.setPointerCapture(e.pointerId);pdfEraseAt(p,svg);return}
 
  pdfDrawing=true;pdfStroke={type:pdfTool==="highlight"?"rect":pdfTool==="underline"?"line":pdfTool==="arrow"?"arrow":"ellipse",color:$("pdfInkColor").value,points:[p,p]};svg.setPointerCapture(e.pointerId)
