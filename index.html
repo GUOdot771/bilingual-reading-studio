@@ -142,17 +142,26 @@ function currentPageMarks(){pdfCurrent.marks=pdfCurrent.marks||{};pdfCurrent.mar
 function drawPdfMark(svg,m){
  const ns="http://www.w3.org/2000/svg";let el;
  if(m.type==="note"){
-  const anchor=m.points[0],x=m.textX??anchor[0]+14,y=m.textY??anchor[1]+14;
-  el=document.createElementNS(ns,"foreignObject");
-  el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",190);el.setAttribute("height",72);
-  const editor=document.createElementNS("http://www.w3.org/1999/xhtml","div");
-  editor.setAttribute("contenteditable","true");editor.setAttribute("spellcheck","false");
-  editor.style.cssText="width:190px;min-height:22px;box-sizing:border-box;padding:1px 2px;background:transparent;border:0;outline:none;box-shadow:none;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;";
-  editor.textContent=m.text||"";
-  editor.addEventListener("pointerdown",e=>{e.stopPropagation();if(!e.altKey)return;e.preventDefault();pdfRememberUndo();editor.setPointerCapture(e.pointerId);const r=svg.getBoundingClientRect(),sx=(e.clientX-r.left)*svg.viewBox.baseVal.width/r.width,sy=(e.clientY-r.top)*svg.viewBox.baseVal.height/r.height,bx=x,by=y;editor.onpointermove=ev=>{const q=svg.getBoundingClientRect();m.textX=Math.max(0,Math.min(svg.viewBox.baseVal.width-20,bx+(ev.clientX-e.clientX)*svg.viewBox.baseVal.width/q.width));m.textY=Math.max(0,Math.min(svg.viewBox.baseVal.height-12,by+(ev.clientY-e.clientY)*svg.viewBox.baseVal.height/q.height));el.setAttribute("x",m.textX);el.setAttribute("y",m.textY)};editor.onpointerup=()=>{editor.onpointermove=null;editor.onpointerup=null;savePdfMeta()}});
-  editor.addEventListener("input",()=>{m.text=editor.textContent;savePdfMeta();renderPdfNotes()});
-  editor.addEventListener("keydown",e=>e.stopPropagation());
-  el.appendChild(editor);
+  const anchor=m.points[0],x=m.textX??anchor[0]+14,y=m.textY??anchor[1]+14,w=m.width||230,h=m.height||112;
+  el=document.createElementNS(ns,"foreignObject");el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",w);el.setAttribute("height",h);
+  const panel=document.createElementNS("http://www.w3.org/1999/xhtml","div");
+  panel.style.cssText="width:100%;height:100%;box-sizing:border-box;border:1px solid "+(m.color||"#8fb8e8")+";border-radius:5px;background:rgba(255,255,255,.82);display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;position:relative;";
+  const grip=document.createElementNS("http://www.w3.org/1999/xhtml","div");grip.textContent="拖动文本框";
+  grip.style.cssText="height:17px;flex:0 0 17px;padding:0 5px;background:"+(m.color||"#8fb8e8")+";color:#263238;font:10px/17px system-ui,sans-serif;cursor:move;user-select:none;touch-action:none;";
+  const editor=document.createElementNS("http://www.w3.org/1999/xhtml","textarea");editor.setAttribute("spellcheck","false");editor.setAttribute("aria-label","精读文本");
+  editor.style.cssText="display:block;flex:1;width:100%;min-height:0;box-sizing:border-box;padding:5px;border:0;outline:none;resize:none;background:transparent;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow:auto;";editor.value=m.text||"";
+  const resize=document.createElementNS("http://www.w3.org/1999/xhtml","div");resize.title="拖动调整文本框大小";
+  resize.style.cssText="position:absolute;right:0;bottom:0;width:14px;height:14px;background:"+(m.color||"#8fb8e8")+";border-left:1px solid #fff;border-top:1px solid #fff;cursor:nwse-resize;touch-action:none;";
+  panel.append(grip,editor,resize);el.appendChild(panel);
+  const drag=(handle,mode)=>handle.addEventListener("pointerdown",e=>{
+   e.stopPropagation();e.preventDefault();pdfRememberUndo();handle.setPointerCapture(e.pointerId);
+   const startX=e.clientX,startY=e.clientY,startLeft=m.textX??x,startTop=m.textY??y,startW=m.width||230,startH=m.height||112;
+   handle.onpointermove=ev=>{const r=svg.getBoundingClientRect(),dx=(ev.clientX-startX)*svg.viewBox.baseVal.width/r.width,dy=(ev.clientY-startY)*svg.viewBox.baseVal.height/r.height;
+    if(mode==="move"){m.textX=Math.max(0,Math.min(svg.viewBox.baseVal.width-50,startLeft+dx));m.textY=Math.max(0,Math.min(svg.viewBox.baseVal.height-30,startTop+dy));el.setAttribute("x",m.textX);el.setAttribute("y",m.textY)}
+    else{m.width=Math.max(150,Math.min(svg.viewBox.baseVal.width-startLeft,startW+dx));m.height=Math.max(76,Math.min(svg.viewBox.baseVal.height-startTop,startH+dy));el.setAttribute("width",m.width);el.setAttribute("height",m.height)}
+   };handle.onpointerup=()=>{handle.onpointermove=null;handle.onpointerup=null;savePdfMeta()};
+  });drag(grip,"move");drag(resize,"size");
+  editor.addEventListener("input",()=>{m.text=editor.value;savePdfMeta();renderPdfNotes()});editor.addEventListener("keydown",e=>e.stopPropagation());
  }
  else if(m.type==="arrow"){
   const p=m.points||[[0,0],[0,0]],x1=p[0][0],y1=p[0][1],x2=p[1][0],y2=p[1][1],angle=Math.atan2(y2-y1,x2-x1),len=11,spread=.55;
@@ -190,7 +199,7 @@ function pdfEraseAt(p,svg){
 function pdfPointerDown(e){
  const p=pdfCoords(e),marks=currentPageMarks(),svg=e.currentTarget;
  if(pdfTool==="eraser"){pdfDrawing=true;pdfStroke={type:"erase-circle",points:[p,p],undoSaved:false};svg.setPointerCapture(e.pointerId);pdfEraseAt(p,svg);return}
- if(pdfTool==="note"){pdfRememberUndo();const note={type:"note",points:[p],color:$("pdfInkColor").value,text:""};marks.push(note);savePdfMeta();svg.innerHTML="";drawPdfMarks(svg);renderPdfNotes();const boxes=svg.querySelectorAll('[contenteditable="true"]');const box=boxes[boxes.length-1];if(box){box.focus();}return}
+ if(pdfTool==="note"){pdfRememberUndo();const note={type:"note",points:[p],color:$("pdfInkColor").value,text:""};marks.push(note);savePdfMeta();svg.innerHTML="";drawPdfMarks(svg);renderPdfNotes();const boxes=svg.querySelectorAll("textarea");const box=boxes[boxes.length-1];if(box){box.focus();}return}
  pdfDrawing=true;pdfStroke={type:pdfTool==="highlight"?"rect":pdfTool==="underline"?"line":pdfTool==="arrow"?"arrow":"ellipse",color:$("pdfInkColor").value,points:[p,p]};svg.setPointerCapture(e.pointerId)
 }
 function pdfPointerMove(e){if(!pdfDrawing||!pdfStroke)return;const p=pdfCoords(e),svg=e.currentTarget;if(pdfStroke.type==="erase-circle"){pdfStroke.points[1]=p;pdfEraseAt(p,svg);return}pdfStroke.points[1]=p;svg.innerHTML="";drawPdfMarks(svg);drawPdfMark(svg,pdfStroke)}
