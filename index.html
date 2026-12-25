@@ -142,17 +142,26 @@ function currentPageMarks(){pdfCurrent.marks=pdfCurrent.marks||{};pdfCurrent.mar
 function drawPdfMark(svg,m){
  const ns="http://www.w3.org/2000/svg";let el;
  if(m.type==="note"){
+  const anchor=m.points[0],x=m.boxX??anchor[0]+14,y=m.boxY??anchor[1]+14;
+  const edgeX=Math.max(x,Math.min(anchor[0],x+160)),edgeY=Math.max(y,Math.min(anchor[1],y+110));
+  const connector=document.createElementNS(ns,"line");
+  connector.setAttribute("x1",anchor[0]);connector.setAttribute("y1",anchor[1]);connector.setAttribute("x2",edgeX);connector.setAttribute("y2",edgeY);
+  connector.setAttribute("stroke",m.color||"#b99a55");connector.setAttribute("stroke-width","1");connector.setAttribute("stroke-opacity",".85");connector.setAttribute("pointer-events","none");svg.appendChild(connector);
   el=document.createElementNS(ns,"foreignObject");
-  const x=m.points[0][0],y=m.points[0][1];
-  el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",160);el.setAttribute("height",100);
+  el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",160);el.setAttribute("height",110);
   const box=document.createElementNS("http://www.w3.org/1999/xhtml","div");
-  box.setAttribute("contenteditable","true");box.setAttribute("spellcheck","false");
-  box.style.cssText="width:160px;height:100px;box-sizing:border-box;padding:9px;background:#fff7d6;border:1.5px solid "+(m.color||"#d4ad45")+";border-radius:5px;box-shadow:0 2px 7px #0002;color:#514735;font:13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow:auto;outline:none;cursor:text;pointer-events:auto;";
-  box.textContent=m.text||"";
-  box.addEventListener("pointerdown",e=>e.stopPropagation());
-  box.addEventListener("input",()=>{m.text=box.textContent;savePdfMeta()});
-  box.addEventListener("keydown",e=>e.stopPropagation());
-  el.appendChild(box);
+  box.style.cssText="width:160px;height:110px;box-sizing:border-box;background:#fff7d6;border:1px solid "+(m.color||"#d4ad45")+";border-radius:5px;box-shadow:0 2px 7px #0002;color:#514735;font:13px/1.5 system-ui,sans-serif;overflow:hidden;pointer-events:auto;";
+  const handle=document.createElementNS("http://www.w3.org/1999/xhtml","div");
+  handle.textContent="⠿ 拖动便签";handle.style.cssText="height:21px;padding:1px 7px;background:#f4e9bd;border-bottom:1px solid #e4d6a8;font:10px/19px system-ui,sans-serif;color:#81734e;cursor:move;touch-action:none;user-select:none;";
+  const editor=document.createElementNS("http://www.w3.org/1999/xhtml","div");
+  editor.setAttribute("contenteditable","true");editor.setAttribute("spellcheck","false");
+  editor.style.cssText="height:87px;box-sizing:border-box;padding:6px 8px;white-space:pre-wrap;overflow:auto;outline:none;cursor:text;";
+  editor.textContent=m.text||"";
+  editor.addEventListener("pointerdown",e=>e.stopPropagation());
+  editor.addEventListener("input",()=>{m.text=editor.textContent;savePdfMeta()});
+  editor.addEventListener("keydown",e=>e.stopPropagation());
+  handle.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();pdfRememberUndo();handle.setPointerCapture(e.pointerId);const start=pdfCoords(e),baseX=m.boxX??anchor[0]+14,baseY=m.boxY??anchor[1]+14;handle.onpointermove=ev=>{const q=pdfCoords(ev);m.boxX=Math.max(0,Math.min(svg.viewBox.baseVal.width-160,baseX+q[0]-start[0]));m.boxY=Math.max(0,Math.min(svg.viewBox.baseVal.height-110,baseY+q[1]-start[1]));el.setAttribute("x",m.boxX);el.setAttribute("y",m.boxY);const ex=Math.max(m.boxX,Math.min(anchor[0],m.boxX+160)),ey=Math.max(m.boxY,Math.min(anchor[1],m.boxY+110));connector.setAttribute("x2",ex);connector.setAttribute("y2",ey)};handle.onpointerup=()=>{handle.onpointermove=null;handle.onpointerup=null;savePdfMeta()};});
+  box.appendChild(handle);box.appendChild(editor);el.appendChild(box);
  }
  else if(m.type==="rect"){const p=m.points||[[0,0],[0,0]],x=Math.min(p[0][0],p[1][0]),y=Math.min(p[0][1],p[1][1]);el=document.createElementNS(ns,"rect");el.setAttribute("x",x);el.setAttribute("y",y);el.setAttribute("width",Math.max(2,Math.abs(p[1][0]-p[0][0])));el.setAttribute("height",Math.max(2,Math.abs(p[1][1]-p[0][1])));el.setAttribute("fill",m.color);el.setAttribute("fill-opacity",".3");el.setAttribute("stroke","none")}
  else if(m.type==="line"){const p=m.points||[[0,0],[0,0]];el=document.createElementNS(ns,"line");el.setAttribute("x1",p[0][0]);el.setAttribute("y1",p[0][1]);el.setAttribute("x2",p[1][0]);el.setAttribute("y2",p[1][1]);el.setAttribute("stroke",m.color);el.setAttribute("stroke-width",3);el.setAttribute("stroke-linecap","round")}
@@ -166,7 +175,7 @@ function pdfScaleFixX(){const svg=document.querySelector(".pdf-ink");return svg?
 function pdfUndoKey(){return pdfCurrent?pdfCurrent.key+":"+pdfPage:""}
 function pdfRememberUndo(){if(!pdfCurrent)return;const key=pdfUndoKey(),stack=pdfUndoHistory[key]||(pdfUndoHistory[key]=[]);stack.push(JSON.stringify(currentPageMarks()));if(stack.length>50)stack.shift()}
 function pdfUndo(){const key=pdfUndoKey(),stack=pdfUndoHistory[key];if(!stack||!stack.length)return;pdfCurrent.marks[pdfPage]=JSON.parse(stack.pop());savePdfMeta();renderPdfPage()}
-function pdfMarkBounds(m){const p=m.points||[];if(!p.length)return null;let xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);if(m.type==="note")return {x1:xs[0],y1:ys[0],x2:xs[0]+160,y2:ys[0]+100};if(m.type==="line"||m.type==="rect"||m.type==="ellipse")return {x1:Math.min(...xs),y1:Math.min(...ys),x2:Math.max(...xs),y2:Math.max(...ys)};return {x1:Math.min(...xs)-10,y1:Math.min(...ys)-10,x2:Math.max(...xs)+10,y2:Math.max(...ys)+10}}
+function pdfMarkBounds(m){const p=m.points||[];if(!p.length)return null;let xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);if(m.type==="note"){const x=m.boxX??xs[0]+14,y=m.boxY??ys[0]+14;return {x1:x,y1:y,x2:x+160,y2:y+110}}if(m.type==="line"||m.type==="rect"||m.type==="ellipse")return {x1:Math.min(...xs),y1:Math.min(...ys),x2:Math.max(...xs),y2:Math.max(...ys)};return {x1:Math.min(...xs)-10,y1:Math.min(...ys)-10,x2:Math.max(...xs)+10,y2:Math.max(...ys)+10}}
 function pdfHitMark(p,m){const b=pdfMarkBounds(m);return b&&p[0]>=b.x1-12&&p[0]<=b.x2+12&&p[1]>=b.y1-12&&p[1]<=b.y2+12}
 const PDF_ERASER_RADIUS=18;
 function pdfEraseAt(p,svg){
