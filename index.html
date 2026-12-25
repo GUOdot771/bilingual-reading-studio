@@ -157,11 +157,11 @@ function drawPdfMark(svg,m){
    const ok=document.createElementNS("http://www.w3.org/1999/xhtml","button");ok.textContent="OK";ok.style.cssText="position:absolute;right:0;bottom:0;border:0;border-radius:4px;padding:3px 12px;background:"+(m.color||"#8fb8e8")+";color:#222;font:12px system-ui;cursor:pointer;";
    panel.style.position="relative";panel.append(editor,ok);el.appendChild(panel);
    editor.addEventListener("input",()=>{m.text=editor.value});editor.addEventListener("keydown",e=>e.stopPropagation());
-   ok.onclick=e=>{e.stopPropagation();const value=editor.value.trim();if(!value){alert("请输入文字后再点击 OK。");editor.focus();return}m.text=value;delete m.editing;delete m._draft;pdfRememberUndo();savePdfMeta();svg.innerHTML="";drawPdfMarks(svg)};
+   ok.onclick=e=>{e.stopPropagation();const value=editor.value.trim();if(!value){alert("请输入文字后再点击 OK。");editor.focus();return}m.text=value;delete m.editing;delete m._draft;savePdfMeta();svg.innerHTML="";drawPdfMarks(svg)};
    requestAnimationFrame(()=>{editor.focus();editor.setSelectionRange(editor.value.length,editor.value.length)});
   }else{
    const text=document.createElementNS("http://www.w3.org/1999/xhtml","div");text.textContent=m.text||"";text.style.cssText="width:100%;height:100%;box-sizing:border-box;color:"+(m.color||"#343434")+";font:700 13px/1.5 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;cursor:move;user-select:text;";panel.appendChild(text);el.appendChild(panel);
-   text.addEventListener("pointerdown",e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();const sx=e.clientX,sy=e.clientY,x0=m.textX??x,y0=m.textY??y,r=svg.getBoundingClientRect();const move=ev=>{const dx=(ev.clientX-sx)*svg.viewBox.baseVal.width/r.width,dy=(ev.clientY-sy)*svg.viewBox.baseVal.height/r.height;m.textX=Math.max(0,Math.min(svg.viewBox.baseVal.width-w,x0+dx));m.textY=Math.max(0,Math.min(svg.viewBox.baseVal.height-h,y0+dy));el.setAttribute("x",m.textX);el.setAttribute("y",m.textY)};const up=()=>{text.removeEventListener("pointermove",move);text.removeEventListener("pointerup",up);text.removeEventListener("pointercancel",up);pdfRememberUndo();savePdfMeta()};text.addEventListener("pointermove",move);text.addEventListener("pointerup",up);text.addEventListener("pointercancel",up)});
+   text.addEventListener("pointerdown",e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();pdfRememberUndo();const sx=e.clientX,sy=e.clientY,x0=m.textX??x,y0=m.textY??y,r=svg.getBoundingClientRect();const move=ev=>{const dx=(ev.clientX-sx)*svg.viewBox.baseVal.width/r.width,dy=(ev.clientY-sy)*svg.viewBox.baseVal.height/r.height;m.textX=Math.max(0,Math.min(svg.viewBox.baseVal.width-w,x0+dx));m.textY=Math.max(0,Math.min(svg.viewBox.baseVal.height-h,y0+dy));el.setAttribute("x",m.textX);el.setAttribute("y",m.textY)};const up=()=>{text.removeEventListener("pointermove",move);text.removeEventListener("pointerup",up);text.removeEventListener("pointercancel",up);savePdfMeta()};text.addEventListener("pointermove",move);text.addEventListener("pointerup",up);text.addEventListener("pointercancel",up)});
   }
  }
  else if(m.type==="arrow"){
@@ -199,7 +199,7 @@ function pdfEraseAt(p,svg){
 }
 function pdfPointerDown(e){
  const p=pdfCoords(e),marks=currentPageMarks(),svg=e.currentTarget;
- if(pdfTool==="note"){const note={type:"note",points:[p],color:$("pdfInkColor").value,text:"",textX:p[0],textY:p[1],width:230,height:90,editing:true,_draft:true};marks.push(note);svg.innerHTML="";drawPdfMarks(svg);return}
+ if(pdfTool==="note"){pdfRememberUndo();const note={type:"note",points:[p],color:$("pdfInkColor").value,text:"",textX:p[0],textY:p[1],width:230,height:90,editing:true,_draft:true};marks.push(note);svg.innerHTML="";drawPdfMarks(svg);return}
  if(pdfTool==="eraser"){pdfDrawing=true;pdfStroke={type:"erase-circle",points:[p,p],undoSaved:false};svg.setPointerCapture(e.pointerId);pdfEraseAt(p,svg);return}
 
  pdfDrawing=true;pdfStroke={type:pdfTool==="highlight"?"rect":pdfTool==="underline"?"line":pdfTool==="arrow"?"arrow":"ellipse",color:$("pdfInkColor").value,points:[p,p]};svg.setPointerCapture(e.pointerId)
