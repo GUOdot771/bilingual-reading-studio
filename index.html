@@ -277,7 +277,7 @@ function pdfCoords(e){const svg=e.currentTarget;if(!svg||!svg.createSVGPoint||!s
 function pdfScaleFixX(){const svg=document.querySelector(".pdf-ink");return svg?svg.viewBox.baseVal.width/svg.getBoundingClientRect().width:1}function pdfScaleFixY(){const svg=document.querySelector(".pdf-ink");return svg?svg.viewBox.baseVal.height/svg.getBoundingClientRect().height:1}
 function pdfUndoKey(){return pdfCurrent?pdfCurrent.key+":"+pdfPage:""}
 function pdfRememberUndo(){if(!pdfCurrent)return;pdfCurrent.updatedAt=Date.now();const key=pdfUndoKey(),stack=pdfUndoHistory[key]||(pdfUndoHistory[key]=[]);stack.push(JSON.stringify(currentPageMarks()));if(stack.length>50)stack.shift()}
-function pdfUndo(){const key=pdfUndoKey(),stack=pdfUndoHistory[key];if(!stack||!stack.length)return;pdfCurrent.marks[pdfPage]=JSON.parse(stack.pop());savePdfMeta();renderPdfPage()}
+function pdfUndo(){const key=pdfUndoKey(),stack=pdfUndoHistory[key];if(!stack||!stack.length)return;pdfCurrent.marks[pdfPage]=JSON.parse(stack.pop());pdfCurrent.updatedAt=Date.now();savePdfMeta();renderPdfPage()}
 function pdfMarkBounds(m){const p=m.points||[];if(!p.length)return null;let xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);if(m.type==="note"){const x=m.textX??xs[0]+14,y=m.textY??ys[0]+14;return {x1:x,y1:y,x2:x+(m.width||230),y2:y+(m.height||112)}}if(m.type==="line"||m.type==="arrow"||m.type==="rect"||m.type==="ellipse")return {x1:Math.min(...xs),y1:Math.min(...ys),x2:Math.max(...xs),y2:Math.max(...ys)};return {x1:Math.min(...xs)-10,y1:Math.min(...ys)-10,x2:Math.max(...xs)+10,y2:Math.max(...ys)+10}}
 function pdfHitMark(p,m){const b=pdfMarkBounds(m);return b&&p[0]>=b.x1-12&&p[0]<=b.x2+12&&p[1]>=b.y1-12&&p[1]<=b.y2+12}
 const PDF_ERASER_RADIUS=18;
